@@ -27,8 +27,8 @@ import android.widget.Toast;
 
 /** The one settings screen. Standard widgets only, so touch and the D-pad both work. */
 public class MainActivity extends Activity {
-    private static final String[] NAMES = {"Red", "Orange", "Amber", "Yellow", "Green", "Cyan", "Blue", "Purple", "Pink", "White"};
-    private static final int[] VALUES = {0xff0000, 0xff3c00, 0xff6e00, 0xffc800, 0x00ff00, 0x00ffff, 0x0000ff, 0x8000ff, 0xff0080, 0xffffff};
+    private static final String[] NAMES = {"No light", "Red", "Orange", "Amber", "Yellow", "Green", "Cyan", "Blue", "Purple", "Pink", "White"};
+    private static final int[] VALUES = {Colours.OFF, 0xff0000, 0xff3c00, 0xff6e00, 0xffc800, 0x00ff00, 0x00ffff, 0x0000ff, 0x8000ff, 0xff0080, 0xffffff};
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
@@ -150,23 +150,26 @@ public class MainActivity extends Activity {
 
     private void colourButton(LinearLayout row, final String name, final String key, final int fallback) {
         final Button button = button(row, name);
-        tint(button, prefs.getInt(key, fallback));
+        show(button, name, prefs.getInt(key, fallback));
         button.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 new AlertDialog.Builder(MainActivity.this).setTitle(name + " battery colour").setItems(NAMES, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
                         prefs.edit().putInt(key, VALUES[which]).apply();
-                        tint(button, VALUES[which]);
+                        show(button, name, VALUES[which]);
                     }
                 }).show();
             }
         });
     }
 
-    private void tint(Button button, int colour) {
+    private void show(Button button, String name, int colour) {
+        boolean off = colour == Colours.OFF;
+        button.setText(off ? name + ": off" : name);
         android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
         dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        dot.setColor(ColorStateList.valueOf(0xff000000 | colour));
+        if (off) dot.setStroke(dp(2), 0xff9aa0a6);
+        else dot.setColor(ColorStateList.valueOf(0xff000000 | colour));
         dot.setSize(dp(16), dp(16));
         button.setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, null, null);
     }

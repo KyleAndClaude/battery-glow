@@ -45,6 +45,15 @@ static class Tests
             bars[1].Value = 1;
             Equal("middle has no room", 50, levels[1]);
             Equal("one update per change", 3, changes);
+
+            var boxes = new System.Collections.Generic.List<CheckBox>();
+            foreach (Control c in window.Controls) if (c is CheckBox) boxes.Add((CheckBox)c);
+            boxes[1].Checked = false;
+            Equal("untick turns the light off", true, Gradient.IsOff(colours[1]));
+            Equal("off is saved", true, Gradient.IsOff(Color.FromArgb(Settings.Get("Mid", -1))));
+            boxes[1].Checked = true;
+            Equal("tick brings the colour back", Color.Orange.ToArgb(), colours[1].ToArgb());
+            Equal("one update per tick", 5, changes);
         }
     }
 
@@ -62,10 +71,21 @@ static class Tests
         Equal("custom blend", "255,55,0", At(35, custom));
         Equal("custom middle", "255,110,0", At(40, custom));
         Equal("custom high", "0,255,0", At(60, custom));
+        var amber = Color.FromArgb(255, 110, 0);
+        var redOnly = new[] { Color.Red, Color.FromArgb(0, amber), Color.FromArgb(0, Color.Lime) };
+        var normal = new[] { 15, 50, 90 };
+        bool dark = true;
+        for (int p = 16; p <= 100; p++) dark &= Gradient.IsOff(Gradient.ColorFor(p, redOnly, normal));
+        Equal("red only: red at 15%", Color.Red, Gradient.ColorFor(15, redOnly, normal));
+        Equal("red only: no light from 16% to 100%", true, dark);
+        var noHigh = new[] { Color.Red, amber, Color.FromArgb(0, Color.Lime) };
+        Equal("no high: middle colour up to 89%", amber, Gradient.ColorFor(89, noHigh, normal));
+        Equal("no high: no light at 90%", true, Gradient.IsOff(Gradient.ColorFor(90, noHigh, normal)));
         // The sliders save real settings, so put the user's own values back afterwards.
         int low = Settings.Get("LowAt", 15), mid = Settings.Get("MidAt", 50), high = Settings.Get("HighAt", 90);
+        int midColour = Settings.Get("Mid", Color.FromArgb(255, 110, 0).ToArgb());
         try { Sliders(); }
-        finally { Settings.Put("LowAt", low); Settings.Put("MidAt", mid); Settings.Put("HighAt", high); }
+        finally { Settings.Put("LowAt", low); Settings.Put("MidAt", mid); Settings.Put("HighAt", high); Settings.Put("Mid", midColour); }
         Equal("dim 10%", Color.FromArgb(26, 10, 0), Gradient.Dim(Color.FromArgb(255, 100, 0), 10));
         Equal("static message", "5D-B3-00-00-01-02-03-EB-00-00-01-02-03", BitConverter.ToString(Aura.Static(Color.FromArgb(1, 2, 3))));
         Equal("handshake", "5D-41-53-55-53-20-54-65-63-68-2E-49-6E-63-2E", BitConverter.ToString(Aura.Handshake()));

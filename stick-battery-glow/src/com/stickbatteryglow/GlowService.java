@@ -141,7 +141,7 @@ public class GlowService extends Service {
 
         if (sweep >= 0) {
             status = "Testing colours: " + sweep + "%";
-            leds.steady(colourFor(sweep), brightness);
+            leds.steady(Math.max(0, colourFor(sweep)), brightness); // OFF is shown as black
             sweep -= 5;
             worker.postDelayed(tick, SWEEP_MS);
             return;
@@ -168,8 +168,9 @@ public class GlowService extends Service {
         }
 
         if (percent < 0) return; // the first battery reading arrives by itself
-        if (leds.steady(colourFor(percent), brightness)) {
-            status = "Battery " + percent + "%" + (charging ? ", charging" : "");
+        int colour = colourFor(percent);
+        if (leds.steady(Math.max(0, colour), brightness)) {
+            status = "Battery " + percent + "%" + (charging ? ", charging" : "") + (colour == Colours.OFF ? ", lights off" : "");
         } else {
             status = "The system refused the light change";
             worker.postDelayed(tick, RETRY_MS);

@@ -23,6 +23,7 @@ You can check your battery mid-game without opening a menu.
 
 - **Smooth fade:** colours blend gradually between those levels.
 - **Your colours, your levels:** choose the three colours and the battery level for each one.
+- **Only when you want it:** switch any colour off. For example, keep only red to have no lights until the battery is low.
 - **Rainbow while charging:** the lights go back to the battery colour when charging stops. You can turn this off.
 - **Brightness control:** from a subtle glow to full brightness.
 - **Starts by itself:** automatic on Android once the app is on, and optional on Windows.

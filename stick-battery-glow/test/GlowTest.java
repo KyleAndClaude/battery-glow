@@ -107,6 +107,18 @@ public class GlowTest {
         assertEquals(0x00ff00, Colours.forBattery(60, c, custom));
         assertEquals(0x00ff00, Colours.forBattery(100, c, new int[] {90, 95, 100}));
         assertEquals(0xff0000, Colours.forBattery(0, c, new int[] {5, 10, 15}));
+        int off = Colours.OFF;
+        int[] redOnly = {0xff0000, off, off};
+        assertEquals(0xff0000, Colours.forBattery(0, redOnly, normal));
+        assertEquals(0xff0000, Colours.forBattery(15, redOnly, normal));
+        for (int p = 16; p <= 100; p++) assertEquals("at " + p, off, Colours.forBattery(p, redOnly, normal));
+        int[] noHigh = {0xff0000, 0xff6e00, off};
+        assertEquals(0xff3700, Colours.forBattery(35, noHigh, new int[] {30, 40, 60}));
+        assertEquals(0xff6e00, Colours.forBattery(89, noHigh, normal));
+        assertEquals(off, Colours.forBattery(90, noHigh, normal));
+        int[] highOnly = {off, off, 0x00ff00};
+        assertEquals(off, Colours.forBattery(89, highOnly, normal));
+        assertEquals(0x00ff00, Colours.forBattery(90, highOnly, normal));
         assertEquals(0x800000, Colours.dim(0xff0000, 50));
         assertEquals(0xff0000, Colours.hue(0));
         assertEquals(0x00ff00, Colours.hue(120));
@@ -153,6 +165,20 @@ public class GlowTest {
         bars.get(2).setProgress(1);
         assertEquals("no room to move", 50, prefs.getInt("mid_at", 50));
         assertEquals(10, bars.get(2).getProgress());
+    }
+
+    @Test public void redOnlyWhenLow() {
+        prefs.edit().putInt("mid", Colours.OFF).putInt("high", Colours.OFF).putBoolean("rainbow", false).commit();
+        battery(80, BatteryManager.BATTERY_STATUS_DISCHARGING);
+        start();
+        assertEquals("#ff000000,#ff000000", device.settings.get(COLOUR));
+        assertEquals("Battery 80%, lights off", GlowService.status);
+        battery(16, BatteryManager.BATTERY_STATUS_DISCHARGING);
+        assertEquals("#ff000000,#ff000000", device.settings.get(COLOUR));
+        battery(15, BatteryManager.BATTERY_STATUS_DISCHARGING);
+        assertEquals("#ffff0000,#ffff0000", device.settings.get(COLOUR));
+        battery(16, BatteryManager.BATTERY_STATUS_CHARGING);
+        assertEquals("#ff000000,#ff000000", device.settings.get(COLOUR));
     }
 
     @Test public void idleSendsNothing() {
@@ -272,6 +298,7 @@ public class GlowTest {
     @Test public void screenOpensAndDraws() throws Exception {
         GlowService.status = "Battery 72%";
         prefs.edit().putBoolean("on", true).commit();
+        if (System.getProperty("redonly") != null) prefs.edit().putInt("mid", Colours.OFF).putInt("high", Colours.OFF).commit();
         MainActivity activity = Robolectric.buildActivity(MainActivity.class).setup().get();
         settle(100);
         View view = activity.getWindow().getDecorView();

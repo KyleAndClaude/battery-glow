@@ -12,6 +12,13 @@ It should also work on the ROG Xbox Ally, Ally X and Ally.
 These are the defaults. Choose **Colours and levels** in the menu to change them. Levels in between blend smoothly. While charging, the lights spin in a rainbow instead. When the battery is full, or held
 at a charge limit, they go back to the battery colour. Untick **Rainbow while charging** in the menu to turn this off.
 
+### Lights only when the battery is low
+
+Choose **Colours and levels** in the menu and untick **High** and **Middle**. Then turn off **Rainbow while charging** if you do not want lights while plugged in.
+
+Low covers its level and below, High covers its level and above, and Middle covers everything in between. Colours fade
+into each other, but a colour next to one that is off stays solid.
+
 ## Run it
 
 1. Extract the zip to a folder you will keep, such as `Documents\AllyBatteryGlow`.

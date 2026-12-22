@@ -12,6 +12,13 @@ These levels are the defaults. Each one has a slider in the app, in steps of 5%,
 
 Tested and working on a Retroid Pocket Nova. Other Retroid and AYN handhelds with the same light settings may also work, but have not been tested.
 
+### Lights only when the battery is low
+
+Tap **High** and choose **No light**, then do the same for **Middle**. Then turn off **Rainbow while charging** if you do not want lights while plugged in.
+
+Low covers its level and below, High covers its level and above, and Middle covers everything in between. Colours fade
+into each other, but a colour next to one that is off stays solid.
+
 ## Install
 
 1. In the Nova's own settings, set the stick lights to a solid colour, not an animated effect.

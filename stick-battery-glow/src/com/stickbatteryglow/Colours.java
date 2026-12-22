@@ -2,11 +2,18 @@ package com.stickbatteryglow;
 
 /** Colour sums. Colours are 0xRRGGBB ints. No Android code, so it is easy to test. */
 final class Colours {
-    /** colours and levels are both {low, middle, high}. Levels must rise. */
+    /** In place of a colour: no light. */
+    static final int OFF = -1;
+
+    /**
+     * colours and levels are both {low, middle, high}. Levels must rise. Low covers its level and below, high its
+     * level and above, and middle everything in between. Colours fade into each other, but never into OFF.
+     */
     static int forBattery(int percent, int[] colours, int[] levels) {
         if (percent <= levels[0]) return colours[0];
         if (percent >= levels[2]) return colours[2];
         int from = percent < levels[1] ? 0 : 1;
+        if (colours[from] == OFF || colours[from + 1] == OFF) return colours[1];
         return mix(colours[from], colours[from + 1],
                 (percent - levels[from]) / (float) (levels[from + 1] - levels[from]));
     }

@@ -32,15 +32,20 @@ namespace AllyBatteryGlow
 
     static class Gradient
     {
-        // Colours and levels are both { low, middle, high }. Levels must rise.
+        // Colours and levels are both { low, middle, high }. Levels must rise. Low covers its level and below, high
+        // its level and above, and middle everything in between. Colours fade into each other, but never into "off".
         public static Color ColorFor(int percent, Color[] colours, int[] levels)
         {
             if (percent <= levels[0]) return colours[0];
             if (percent >= levels[2]) return colours[2];
             int from = percent < levels[1] ? 0 : 1;
+            if (IsOff(colours[from]) || IsOff(colours[from + 1])) return colours[1];
             return Mix(colours[from], colours[from + 1],
                 (percent - levels[from]) / (double)(levels[from + 1] - levels[from]));
         }
+
+        // A see-through colour means no light. It keeps its red, green and blue for when it is switched on again.
+        public static bool IsOff(Color c) { return c.A == 0; }
 
         // Keeps a level at least gap away from its neighbours, and within 0 to 100.
         public static int AllowedLevel(int index, int wanted, int[] levels, int gap)
@@ -396,27 +401,36 @@ namespace AllyBatteryGlow
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = MinimizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(620, 236);
+            ClientSize = new Size(700, 236);
 
             var help = new Label();
-            help.Text = "Tap a colour to change it. Slide to set the battery level it belongs to.";
-            help.SetBounds(16, 14, 590, 28);
+            help.Text = "Untick a colour for no light. Tap it to change it. Slide to set its battery level.";
+            help.SetBounds(16, 14, 670, 28);
             Controls.Add(help);
             for (int i = 0; i < 3; i++) AddRow(2 - i, 50 + i * 60);
         }
 
         void AddRow(int index, int top)
         {
+            var lit = new CheckBox();
+            lit.SetBounds(20, top, 28, 44);
+            lit.Checked = !Gradient.IsOff(colours[index]);
+            lit.AccessibleName = Names[index] + " light on";
+
             var button = new Button();
             button.Text = Names[index];
             button.FlatStyle = FlatStyle.Flat;
-            button.SetBounds(16, top, 110, 44);
+            button.SetBounds(52, top, 130, 44);
             Colour(button, colours[index]);
-            button.Click += delegate { PickColour(index, button); };
+            button.Click += delegate { PickColour(index, button, lit); };
+            lit.CheckedChanged += delegate
+            {
+                SetColour(index, button, Color.FromArgb(lit.Checked ? 255 : 0, colours[index]));
+            };
 
             var value = new Label();
             value.TextAlign = ContentAlignment.MiddleLeft;
-            value.SetBounds(480, top, 130, 44);
+            value.SetBounds(548, top, 140, 44);
             value.Text = levels[index] + Suffixes[index];
 
             var slider = new TrackBar();
@@ -426,7 +440,7 @@ namespace AllyBatteryGlow
             slider.LargeChange = 1;
             slider.Value = Math.Max(1, Math.Min(slider.Maximum, levels[index] / Step));
             slider.AccessibleName = Names[index] + " battery level";
-            slider.SetBounds(136, top, 336, 44);
+            slider.SetBounds(192, top, 348, 44);
             slider.ValueChanged += delegate
             {
                 int level = Gradient.AllowedLevel(index, slider.Value * Step, levels, Step);
@@ -442,27 +456,46 @@ namespace AllyBatteryGlow
                 changed();
             };
 
+            Controls.Add(lit);
             Controls.Add(button);
             Controls.Add(slider);
             Controls.Add(value);
         }
 
-        void PickColour(int index, Button button)
+        void PickColour(int index, Button button, CheckBox lit)
         {
+            Color picked;
             using (var dialog = new ColorDialog())
             {
                 dialog.FullOpen = true;
-                dialog.Color = colours[index];
+                dialog.Color = Color.FromArgb(255, colours[index]);
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
-                colours[index] = dialog.Color;
+                picked = dialog.Color;
             }
-            Colour(button, colours[index]);
+            SetColour(index, button, picked);
+            lit.Checked = true;
+        }
+
+        void SetColour(int index, Button button, Color colour)
+        {
+            if (colours[index] == colour) return;
+            colours[index] = colour;
+            Colour(button, colour);
             Settings.Put(ColourKeys[index], colours[index].ToArgb());
             changed();
         }
 
         static void Colour(Button button, Color colour)
         {
+            string name = button.Text.Replace(": off", "");
+            if (Gradient.IsOff(colour))
+            {
+                button.Text = name + ": off";
+                button.BackColor = SystemColors.Control;
+                button.ForeColor = SystemColors.ControlText;
+                return;
+            }
+            button.Text = name;
             button.BackColor = colour;
             button.ForeColor = colour.GetBrightness() > 0.6 || colour.G > 140 ? Color.Black : Color.White;
         }
@@ -601,8 +634,11 @@ namespace AllyBatteryGlow
             if (pause.Checked && !testing) { Display(text + " (paused)", Color.Gray); return; }
 
             bool spin = charging && rainbow.Checked;
-            byte[] effect = spin ? Aura.SpinningRainbow() : Aura.Static(Gradient.Dim(color, brightness));
-            byte level = spin ? Aura.LevelFor(brightness) : (byte)3;
+            bool off = !spin && Gradient.IsOff(color);
+            byte[] effect = spin ? Aura.SpinningRainbow() : Aura.Static(off ? Color.Black : Gradient.Dim(color, brightness));
+            byte level = spin ? Aura.LevelFor(brightness) : (byte)(off ? 0 : 3);
+            if (off) text += ", lights off";
+            if (Gradient.IsOff(color)) color = Color.DimGray; // for the tray icon
             bool due = DateTime.UtcNow - lastSentAt > ResendEvery;
             if (!connected || due || lastSent != BitConverter.ToString(effect)) Send(effect, level);
 

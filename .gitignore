@@ -1,0 +1,9 @@
+# Signing keys: never publish these
+*.jks
+*.keystore
+
+# Built files: attach these to a release instead
+*.apk
+*.idsig
+*.exe
+*.zip

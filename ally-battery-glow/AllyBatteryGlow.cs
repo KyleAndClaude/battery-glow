@@ -378,6 +378,41 @@ namespace AllyBatteryGlow
         }
     }
 
+    // ---- When to set the lights up again -----------------------------------------
+
+    // The LED controller forgets its set-up over standby, and Windows does not always tell apps that it woke. So a gap
+    // between checks counts as waking too, and every timed resend repeats the whole set-up in case both are missed.
+    class SetupTimer
+    {
+        static readonly TimeSpan Gap = TimeSpan.FromSeconds(15);     // checks normally come every 2 seconds
+        static readonly TimeSpan Settling = TimeSpan.FromSeconds(30); // the controller can take a while to wake
+        static readonly TimeSpan WhileSettling = TimeSpan.FromSeconds(5), Normally = TimeSpan.FromMinutes(1);
+
+        DateTime lastCheck, lastSetup, settledAt;
+
+        // Call on every check. Returns true if the device seems to have been asleep since the last one.
+        public bool Check(DateTime now)
+        {
+            bool slept = lastCheck != DateTime.MinValue && now - lastCheck > Gap;
+            lastCheck = now;
+            if (slept) Woke(now);
+            return slept;
+        }
+
+        public void Woke(DateTime now)
+        {
+            settledAt = now + Settling;
+            lastSetup = DateTime.MinValue;
+        }
+
+        public bool Due(DateTime now)
+        {
+            return now - lastSetup >= (now < settledAt ? WhileSettling : Normally);
+        }
+
+        public void Done(DateTime now) { lastSetup = now; }
+    }
+
     // ---- Colours and levels window ---------------------------------------------
 
     class LevelsWindow : Form
@@ -506,8 +541,6 @@ namespace AllyBatteryGlow
     class TrayApp : ApplicationContext
     {
         const int PollMs = 2000, SweepMs = 100;
-        // Armoury Crate can overwrite the colour, so resend it now and then.
-        static readonly TimeSpan ResendEvery = TimeSpan.FromMinutes(1);
 
         readonly NotifyIcon tray = new NotifyIcon();
         readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
@@ -528,7 +561,8 @@ namespace AllyBatteryGlow
 
         string lastSent;
         byte lastLevel;
-        DateTime lastSentAt;
+        readonly SetupTimer setup = new SetupTimer();
+        volatile bool resumed;
         bool connected, connectedLogged, devicesLogged;
         int sweep = -1; // percentage shown by "Test colours", or -1 when not testing
         Icon icon;
@@ -600,8 +634,7 @@ namespace AllyBatteryGlow
 
         void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
         {
-            // The LED controller forgets its colour over sleep; the next tick sets it up again.
-            if (e.Mode == PowerModes.Resume) connected = false;
+            if (e.Mode == PowerModes.Resume) resumed = true; // handled on the next tick
         }
 
         void Refresh()
@@ -612,6 +645,15 @@ namespace AllyBatteryGlow
 
         void Tick()
         {
+            DateTime now = DateTime.UtcNow;
+            bool gap = setup.Check(now);
+            if (gap || resumed)
+            {
+                Log.Write("Woke from standby (" + (resumed ? "told by Windows" : "noticed a gap") + "), setting the LEDs up again");
+                resumed = false;
+                setup.Woke(now);
+            }
+
             PowerStatus power = SystemInformation.PowerStatus;
             int percent = (int)Math.Round(power.BatteryLifePercent * 100);
             bool known = percent >= 0 && percent <= 100; // Windows reports 255 when unknown
@@ -639,8 +681,9 @@ namespace AllyBatteryGlow
             byte level = spin ? Aura.LevelFor(brightness) : (byte)(off ? 0 : 3);
             if (off) text += ", lights off";
             if (Gradient.IsOff(color)) color = Color.DimGray; // for the tray icon
-            bool due = DateTime.UtcNow - lastSentAt > ResendEvery;
-            if (!connected || due || lastSent != BitConverter.ToString(effect)) Send(effect, level);
+            bool full = !connected || lastSent == null || setup.Due(now);
+            if (full || lastSent != BitConverter.ToString(effect)) Send(effect, level, full);
+            if (full && connected) setup.Done(now);
 
             Display(connected ? text : text + " - LEDs not found", color);
         }
@@ -651,12 +694,13 @@ namespace AllyBatteryGlow
             return status != BatteryChargeStatus.Unknown && (status & BatteryChargeStatus.Charging) != 0;
         }
 
-        void Send(byte[] effect, byte level)
+        // A full send repeats the controller set-up and brightness, not only the colour.
+        void Send(byte[] effect, byte level, bool full)
         {
             try
             {
-                bool setLevel = !connected || level != lastLevel;
-                connected = Leds.Show(effect, setLevel ? level : (byte?)null, !connected);
+                bool setLevel = full || level != lastLevel;
+                connected = Leds.Show(effect, setLevel ? level : (byte?)null, full);
                 if (connected && !connectedLogged)
                 {
                     connectedLogged = true;
@@ -675,7 +719,6 @@ namespace AllyBatteryGlow
             }
             lastSent = BitConverter.ToString(effect);
             lastLevel = level;
-            lastSentAt = DateTime.UtcNow;
         }
 
         void Display(string text, Color color)

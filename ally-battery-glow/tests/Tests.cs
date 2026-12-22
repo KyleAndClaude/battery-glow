@@ -25,6 +25,21 @@ static class Tests
         return c.R + "," + c.G + "," + c.B;
     }
 
+    // Counts set-ups over some seconds of normal checks.
+    static int Setups(SetupTimer setup, ref DateTime t, int seconds)
+    {
+        int count = 0;
+        for (int i = 0; i < seconds; i += 2)
+        {
+            t = t.AddSeconds(2);
+            if (setup.Check(t)) return -1;
+            if (!setup.Due(t)) continue;
+            setup.Done(t);
+            count++;
+        }
+        return count;
+    }
+
     static void Sliders()
     {
         var levels = new[] { 15, 50, 90 };
@@ -99,6 +114,22 @@ static class Tests
         Equal("charging", true, TrayApp.IsCharging(BatteryChargeStatus.High | BatteryChargeStatus.Charging));
         Equal("full or on battery is not charging", false, TrayApp.IsCharging(BatteryChargeStatus.High));
         Equal("unknown is not charging", false, TrayApp.IsCharging(BatteryChargeStatus.Unknown));
+
+        // Standby: checks every 2 seconds, then a gap
+        var setup = new SetupTimer();
+        DateTime start = new DateTime(2026, 1, 1), t = start;
+        Equal("first check is not a wake-up", false, setup.Check(t));
+        Equal("set up at start", true, setup.Due(t));
+        setup.Done(t);
+        Equal("sent once a minute when awake", 5, Setups(setup, ref t, 300));
+        t = t.AddHours(1);
+        Equal("a gap counts as waking", true, setup.Check(t));
+        Equal("set up at once after waking", true, setup.Due(t));
+        setup.Done(t);
+        Equal("repeated every 6 seconds while the controller settles", 4, Setups(setup, ref t, 30));
+        Equal("then once a minute again", 5, Setups(setup, ref t, 300));
+        setup.Woke(t);
+        Equal("set up when Windows says it woke", true, setup.Due(t));
         return failures;
     }
 }

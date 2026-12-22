@@ -32,12 +32,13 @@ To build the exe yourself, quit the app and run `build.bat`. It uses the compile
 ## If the LEDs do not change
 
 - If the menu says "LEDs not found", open `%LOCALAPPDATA%\AllyBatteryGlow.log`. It lists the ASUS devices that were found.
+- After standby, give it up to a minute. The log records each time the app notices the device waking up.
 - If the colour keeps changing back, another app is setting it. Turn off lighting effects and Aura Sync in Armoury Crate SE.
 
 Quitting leaves the last colour on. Change the lighting in Armoury Crate SE to replace it.
 
 ## How it works
 
-It checks the battery every 2 seconds and sends ASUS "Aura" HID messages when the colour changes. It also resends the
-colour once a minute and after sleep. The message format comes from the open-source projects
+It checks the battery every 2 seconds and sends ASUS "Aura" HID messages when the colour changes. It also sets the
+lights up again once a minute, and several times in the first 30 seconds after standby. The message format comes from the open-source projects
 [G-Helper](https://github.com/seerge/g-helper) and [Handheld Daemon](https://github.com/hhd-dev/hhd).
